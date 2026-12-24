@@ -319,4 +319,9 @@ class XLinkViewModel(
             aiService.analyzeConnectionTelemetry(currentCustomer.value, language.value)
         }
     }
+
+    override fun onCleared() {
+        syncService?.detachAuthLifecycle()
+        super.onCleared()
+    }
 }

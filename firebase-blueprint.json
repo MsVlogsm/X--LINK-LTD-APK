@@ -7,6 +7,7 @@
       "description": "Customer billing records synchronized between local Room database and cloud Firestore",
       "properties": {
         "id": { "type": "string" },
+        "ownerUid": { "type": "string" },
         "customerId": { "type": "string" },
         "customerName": { "type": "string" },
         "customerCode": { "type": "string" },
@@ -22,7 +23,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "customerId", "amount", "billingMonth", "dueDate", "isPaid"]
+      "required": ["id", "ownerUid", "customerId", "amount", "billingMonth", "dueDate", "isPaid"]
     }
   }
 }
