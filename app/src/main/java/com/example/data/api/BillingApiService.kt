@@ -1,5 +1,6 @@
 package com.example.data.api
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -48,6 +49,8 @@ class BillingApiClient {
                         roundTripTimeMs = elapsed
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val elapsed = System.currentTimeMillis() - startTime
                 NetworkResult(
@@ -87,6 +90,8 @@ class BillingApiClient {
                     roundTripTimeMs = elapsed
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             val elapsed = System.currentTimeMillis() - startTime
             NetworkResult(
