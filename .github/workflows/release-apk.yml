@@ -1,0 +1,89 @@
+name: Release Debug APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag name (e.g. v1.0-debug)"
+        required: true
+        default: "v1.0-debug"
+        type: string
+      prerelease:
+        description: "Mark release as pre-release"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  publish-apk:
+    name: Build & publish debug APK release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.local/gradle/gradle-9.3.1
+          key: gradle-9.3.1-${{ runner.os }}-${{ hashFiles('build.gradle.kts', 'app/build.gradle.kts', 'settings.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-9.3.1-${{ runner.os }}-
+
+      - name: Run repo environment setup
+        run: |
+          bash .agents/setup.sh
+          echo "${HOME}/.local/gradle/gradle-9.3.1/bin" >> "${GITHUB_PATH}"
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Publish GitHub Release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+            IS_PRERELEASE="${INPUT_PRERELEASE}"
+          else
+            TAG="${REF_NAME}"
+            IS_PRERELEASE="true"
+          fi
+
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          APK_ASSET="X-Link-${TAG}.apk"
+          cp "${APK_SRC}" "${APK_ASSET}"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${APK_ASSET}" --clobber
+          else
+            PRERELEASE_FLAG=""
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              PRERELEASE_FLAG="--prerelease"
+            fi
+            gh release create "${TAG}" "${APK_ASSET}" \
+              --title "X-Link ${TAG}" \
+              --notes "Debug APK built from commit \`${GITHUB_SHA}\` via GitHub Actions." \
+              ${PRERELEASE_FLAG}
+          fi
